@@ -50,6 +50,8 @@ resource "azuread_group_member" "current_user" {
 
 # Add GitHub Actions service principal.
 resource "azuread_group_member" "github_actions" {
+  count = data.azuread_client_config.current.object_id == data.azuread_service_principal.github_actions.object_id ? 0 : 1
+
   group_object_id  = azuread_group.sql_admins.object_id
   member_object_id = data.azuread_service_principal.github_actions.object_id
 }
