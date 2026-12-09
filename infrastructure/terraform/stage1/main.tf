@@ -58,14 +58,8 @@ resource "azuread_group_member" "github_actions" {
 # Resource Group
 # --------------------------------------------------
 
-resource "azurerm_resource_group" "learning" {
-  name     = "rg-terraform-learning"
-  location = "West US 3"
-
-  tags = {
-    environment = "learning"
-    managed_by  = "terraform"
-  }
+data "azurerm_resource_group" "learning" {
+  name = "rg-terraform-learning"
 }
 
 # --------------------------------------------------
@@ -74,8 +68,8 @@ resource "azurerm_resource_group" "learning" {
 
 resource "azurerm_service_plan" "api_plan" {
   name                = "asp-terraform-learning"
-  resource_group_name = azurerm_resource_group.learning.name
-  location            = azurerm_resource_group.learning.location
+  resource_group_name = data.azurerm_resource_group.learning.name
+  location            = data.azurerm_resource_group.learning.location
 
   os_type  = "Linux"
   sku_name = "B1"
@@ -87,8 +81,8 @@ resource "azurerm_service_plan" "api_plan" {
 
 resource "azurerm_key_vault" "learning" {
   name                = "kv-tf-20261113"
-  location            = azurerm_resource_group.learning.location
-  resource_group_name = azurerm_resource_group.learning.name
+  location            = data.azurerm_resource_group.learning.location
+  resource_group_name = data.azurerm_resource_group.learning.name
 
   tenant_id = data.azurerm_client_config.current.tenant_id
 
@@ -113,8 +107,8 @@ resource "azurerm_role_assignment" "terraform_secrets_officer" {
 
 resource "azurerm_linux_web_app" "api_app" {
   name                = "web-terraform-learning-20261113"
-  resource_group_name = azurerm_resource_group.learning.name
-  location            = azurerm_resource_group.learning.location
+  resource_group_name = data.azurerm_resource_group.learning.name
+  location            = data.azurerm_resource_group.learning.location
   service_plan_id     = azurerm_service_plan.api_plan.id
 
   app_settings = {

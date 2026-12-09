@@ -1,13 +1,22 @@
 # Terraform deployment
 
-Terraform is split into two stages:
+Terraform is split into three configurations:
 
-1. `infrastructure/terraform/stage1` creates the Azure resources, SQL server and database, and the App Service system-assigned managed identity.
-2. `infrastructure/terraform/stage2` creates the SQL user for that managed identity. It reads the SQL server, database, and identity values from the stage 1 local state.
+1. `infrastructure/terraform/bootstrap` creates the resource group and grants the GitHub Actions service principal Contributor and Role Based Access Control Administrator roles scoped to that group.
+2. `infrastructure/terraform/stage1` creates the Azure resources, SQL server and database, and the App Service system-assigned managed identity. It reads the resource group created by bootstrap.
+3. `infrastructure/terraform/stage2` creates the SQL user for that managed identity. It reads the SQL server, database, and identity values from stage 1.
 
-The stage 1 configuration automatically loads `infrastructure/terraform/stage1/terraform.tfvars`. Its local state remains at `infrastructure/terraform/terraform.tfstate` to preserve the current deployment.
+The bootstrap and stage 1 configurations use separate Azure Storage backend keys (`bootstrap.tfstate` and `stage1.tfstate`). Stage 2 uses its existing local state configuration.
 
-Run stage 1 first:
+Run bootstrap first. The identity running bootstrap must already be allowed to create resource groups and role assignments in the subscription:
+
+```sh
+terraform -chdir=infrastructure/terraform/bootstrap init
+terraform -chdir=infrastructure/terraform/bootstrap apply \
+  -var="github_actions_client_id=$AZURE_CLIENT_ID"
+```
+
+Then run stage 1:
 
 ```sh
 terraform -chdir=infrastructure/terraform/stage1 init
@@ -21,7 +30,23 @@ terraform -chdir=infrastructure/terraform/stage2 init
 terraform -chdir=infrastructure/terraform/stage2 apply
 ```
 
-Each stage has its own local state. Keep both state files safe; stage 2 reads `infrastructure/terraform/terraform.tfstate`.
+Keep all Terraform state files safe.
+
+## Moving the existing resource group into bootstrap state
+
+When migrating an existing deployment, import the resource group into bootstrap state before applying bootstrap, then remove it from stage 1 state. This avoids recreating the existing resource group:
+
+```sh
+terraform -chdir=infrastructure/terraform/bootstrap init
+terraform -chdir=infrastructure/terraform/bootstrap import \
+  azurerm_resource_group.learning \
+  "/subscriptions/8040e115-3fa1-4ec5-988f-1fc4e10a4237/resourceGroups/rg-terraform-learning"
+terraform -chdir=infrastructure/terraform/bootstrap apply \
+  -var="github_actions_client_id=$AZURE_CLIENT_ID"
+
+terraform -chdir=infrastructure/terraform/stage1 state rm azurerm_resource_group.learning
+terraform -chdir=infrastructure/terraform/stage1 apply
+```
 
 ## Existing state migration
 
