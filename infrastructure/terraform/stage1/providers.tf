@@ -37,7 +37,7 @@ data "terraform_remote_state" "bootstrap" {
   backend = "azurerm"
 
   config = {
-    resource_group_name  = "rg-terraform-learning"
+    resource_group_name  = "rg-tfstate-learning"
     storage_account_name = "sttfstate1795708006"
     container_name       = "tfstate"
     key                  = "bootstrap.tfstate"
