@@ -58,18 +58,14 @@ resource "azuread_group_member" "github_actions" {
 # Resource Group
 # --------------------------------------------------
 
-data "azurerm_resource_group" "learning" {
-  name = "rg-terraform-learning"
-}
-
 # --------------------------------------------------
 # App Service Plan
 # --------------------------------------------------
 
 resource "azurerm_service_plan" "api_plan" {
   name                = "asp-terraform-learning"
-  resource_group_name = data.azurerm_resource_group.learning.name
-  location            = data.azurerm_resource_group.learning.location
+  resource_group_name = data.terraform_remote_state.bootstrap.outputs.resource_group_name
+  location            = data.terraform_remote_state.bootstrap.outputs.resource_group_location
 
   os_type  = "Linux"
   sku_name = "B1"
@@ -81,8 +77,8 @@ resource "azurerm_service_plan" "api_plan" {
 
 resource "azurerm_key_vault" "learning" {
   name                = "kv-tf-20261113"
-  location            = data.azurerm_resource_group.learning.location
-  resource_group_name = data.azurerm_resource_group.learning.name
+  location            = data.terraform_remote_state.bootstrap.outputs.resource_group_location
+  resource_group_name = data.terraform_remote_state.bootstrap.outputs.resource_group_name
 
   tenant_id = data.azurerm_client_config.current.tenant_id
 
@@ -107,8 +103,8 @@ resource "azurerm_role_assignment" "terraform_secrets_officer" {
 
 resource "azurerm_linux_web_app" "api_app" {
   name                = "web-terraform-learning-20261113"
-  resource_group_name = data.azurerm_resource_group.learning.name
-  location            = data.azurerm_resource_group.learning.location
+  resource_group_name = data.terraform_remote_state.bootstrap.outputs.resource_group_name
+  location            = data.terraform_remote_state.bootstrap.outputs.resource_group_location
   service_plan_id     = azurerm_service_plan.api_plan.id
 
   app_settings = {
@@ -150,8 +146,8 @@ resource "azurerm_key_vault_secret" "api_key" {
 
 resource "azurerm_mssql_server" "learning" {
   name                          = "sql-tf-learning-20261116"
-  resource_group_name           = azurerm_resource_group.learning.name
-  location                      = azurerm_resource_group.learning.location
+  resource_group_name           = data.terraform_remote_state.bootstrap.outputs.resource_group_name
+  location                      = data.terraform_remote_state.bootstrap.outputs.resource_group_location
   version                       = "12.0"
   minimum_tls_version           = "1.2"
   public_network_access_enabled = true

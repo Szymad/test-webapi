@@ -6,7 +6,7 @@ Terraform is split into three configurations:
 2. `infrastructure/terraform/stage1` creates the Azure resources, SQL server and database, and the App Service system-assigned managed identity. It reads the resource group created by bootstrap.
 3. `infrastructure/terraform/stage2` creates the SQL user for that managed identity. It reads the SQL server, database, and identity values from stage 1.
 
-The bootstrap and stage 1 configurations use separate Azure Storage backend keys (`bootstrap.tfstate` and `stage1.tfstate`). Stage 2 uses its existing local state configuration.
+Bootstrap and stage 1 store their separate state files (`bootstrap.tfstate` and `stage1.tfstate`) in the existing `sttfstate1795708006` storage account. Stage 1 reads the resource group name and location from `bootstrap.tfstate`. Stage 2 uses its existing local state configuration.
 
 Run bootstrap first. The identity running bootstrap must already be allowed to create resource groups and role assignments in the subscription:
 
