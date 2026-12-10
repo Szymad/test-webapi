@@ -167,6 +167,15 @@ resource "azurerm_mssql_firewall_rule" "terraform_client" {
   end_ip_address   = var.terraform_client_ip
 }
 
+# Azure SQL reserves 0.0.0.0 to allow connections from Azure services.
+resource "azurerm_mssql_firewall_rule" "azure_services" {
+  name      = "Allow-Azure-Services"
+  server_id = azurerm_mssql_server.learning.id
+
+  start_ip_address = "0.0.0.0"
+  end_ip_address   = "0.0.0.0"
+}
+
 # --------------------------------------------------
 # Azure SQL Database
 # --------------------------------------------------
