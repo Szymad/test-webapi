@@ -2,6 +2,7 @@ using Azure.Extensions.AspNetCore.Configuration.Secrets;
 using Azure.Identity;
 using Azure.Security.KeyVault.Secrets;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 
 var builder = WebApplication.CreateBuilder(args);
 var keyVaultUri = builder.Configuration["KeyVault:Uri"];
@@ -70,6 +71,23 @@ app.MapGet("/health/db", async (SaveDbContext db, ILogger<Program> logger, Cance
 	catch (OperationCanceledException) when (ct.IsCancellationRequested)
 	{
 		throw;
+	}
+	catch (SqlException exception)
+	{
+		var connection = db.Database.GetDbConnection();
+		logger.LogError(
+			exception,
+			"Database health check failed for {DataSource}/{Database}. SQL error {Number}, state {State}, class {Class}, client connection ID {ClientConnectionId}.",
+			connection.DataSource,
+			connection.Database,
+			exception.Number,
+			exception.State,
+			exception.Class,
+			exception.ClientConnectionId);
+
+		return Results.Problem(
+			title: "Database unavailable.",
+			statusCode: StatusCodes.Status503ServiceUnavailable);
 	}
 	catch (Exception exception)
 	{
