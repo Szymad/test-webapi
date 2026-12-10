@@ -54,15 +54,31 @@ app.MapGet("/save", async (string? name, SaveDbContext db, CancellationToken can
 	return Results.Ok(new { id = entry.Id });
 });
 
-app.MapGet("/health/db", async (SaveDbContext db, CancellationToken ct) =>
+app.MapGet("/health/db", async (SaveDbContext db, ILogger<Program> logger, CancellationToken ct) =>
 {
-    var canConnect = await db.Database.CanConnectAsync(ct);
+	try
+	{
+		await db.Database.OpenConnectionAsync(ct);
+		await db.Database.CloseConnectionAsync();
 
-    return Results.Ok(new
-    {
-        version = "1.1",
-        database = canConnect ? "connected" : "disconnected"
-    });
+		return Results.Ok(new
+		{
+			version = "1.1",
+			database = "connected"
+		});
+	}
+	catch (OperationCanceledException) when (ct.IsCancellationRequested)
+	{
+		throw;
+	}
+	catch (Exception exception)
+	{
+		logger.LogError(exception, "Database health check could not open a SQL connection.");
+
+		return Results.Problem(
+			title: "Database unavailable.",
+			statusCode: StatusCodes.Status503ServiceUnavailable);
+	}
 });
 
 app.MapGet("/health/keyvault", async (CancellationToken ct) =>
