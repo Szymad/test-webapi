@@ -102,7 +102,8 @@ resource "azurerm_linux_web_app" "api_app" {
   service_plan_id     = azurerm_service_plan.api_plan.id
 
   app_settings = {
-    "KeyVault__Uri" = azurerm_key_vault.learning.vault_uri
+    "KeyVault__Uri"                        = azurerm_key_vault.learning.vault_uri
+    "ConnectionStrings__DefaultConnection" = "Server=tcp:${azurerm_mssql_server.learning.name}.database.windows.net,1433;Initial Catalog=${azurerm_mssql_database.learning.name};Authentication=Active Directory Managed Identity;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"
   }
 
   site_config {
