@@ -1,10 +1,11 @@
 # Terraform deployment
 
-Terraform is split into three configurations:
+Infrastructure is split into three Terraform configurations, followed by the Stage 3 application deployment:
 
 1. `infrastructure/terraform/bootstrap` creates the resource group and grants the GitHub Actions service principal Contributor and Role Based Access Control Administrator roles scoped to that group.
 2. `infrastructure/terraform/stage1` creates the Azure resources, SQL server and database, and the App Service system-assigned managed identity. It reads the resource group created by bootstrap.
 3. `infrastructure/terraform/stage2` creates the SQL user for that managed identity. It reads the SQL server, database, and identity values from stage 1.
+4. `.github/workflows/deploy.yml` builds and deploys the application to the App Service created by stage 1. It reads the App Service name from the stage 1 state.
 
 Bootstrap and stage 1 store their separate state files (`bootstrap.tfstate` and `stage1.tfstate`) in the existing `sttfstate1795708006` storage account. Stage 1 reads the resource group name and location from `bootstrap.tfstate`. Stage 2 uses its existing local state configuration.
 
@@ -31,6 +32,8 @@ terraform -chdir=infrastructure/terraform/stage2 apply
 ```
 
 The Stage 2 GitHub Actions workflow temporarily allows the runner's public IPv4 address through the SQL firewall and removes the rule after Terraform completes.
+
+Stage 3 runs on pushes to `main` or can be started manually with `workflow_dispatch`. Run it after stage 1 has created the App Service.
 
 Keep all Terraform state files safe.
 

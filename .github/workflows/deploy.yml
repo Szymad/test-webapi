@@ -4,13 +4,14 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   id-token: write
   contents: read
 
 jobs:
-  build:
+  stage3:
     runs-on: ubuntu-latest
 
     steps:
@@ -23,6 +24,17 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Read App Service name from stage1
+        id: stage1
+        working-directory: infrastructure/terraform/stage1
+        run: |
+          terraform init -backend-only -input=false
+          app_name=$(terraform output -raw app_service_name)
+          printf 'app_name=%s\n' "$app_name" >> "$GITHUB_OUTPUT"
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -41,5 +53,5 @@ jobs:
       - name: Deploy to Azure App Service
         uses: azure/webapps-deploy@v3
         with:
-          app-name: web-azure-learning-20261110
+          app-name: ${{ steps.stage1.outputs.app_name }}
           package: ./publish
