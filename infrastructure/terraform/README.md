@@ -30,6 +30,8 @@ terraform -chdir=infrastructure/terraform/stage2 init
 terraform -chdir=infrastructure/terraform/stage2 apply
 ```
 
+The Stage 2 GitHub Actions workflow temporarily allows the runner's public IPv4 address through the SQL firewall and removes the rule after Terraform completes.
+
 Keep all Terraform state files safe.
 
 ## Moving the existing resource group into bootstrap state

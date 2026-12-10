@@ -10,6 +10,9 @@ permissions:
 jobs:
   terraform:
     runs-on: ubuntu-latest
+    concurrency:
+      group: terraform-stage2
+      cancel-in-progress: false
 
     steps:
       - uses: actions/checkout@v4
@@ -19,6 +22,26 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Get runner public IP
+        id: runner-ip
+        run: |
+          ip=$(curl --fail --silent --show-error --ipv4 https://api.ipify.org)
+          ip=$(python3 -c 'import ipaddress, sys; print(ipaddress.IPv4Address(sys.argv[1]))' "$ip")
+          printf 'ip=%s\n' "$ip" >> "$GITHUB_OUTPUT"
+
+      - name: Allow runner IP through SQL firewall
+        id: sql-firewall
+        env:
+          RUNNER_IP: ${{ steps.runner-ip.outputs.ip }}
+        run: |
+          az sql server firewall-rule create \
+            --resource-group rg-terraform-learning \
+            --server sql-tf-learning-20261116 \
+            --name github-actions-stage2-runner \
+            --start-ip-address "$RUNNER_IP" \
+            --end-ip-address "$RUNNER_IP" \
+            --only-show-errors
 
       - uses: hashicorp/setup-terraform@v3
 
@@ -33,3 +56,12 @@ jobs:
       - name: Terraform Apply
         working-directory: infrastructure/terraform/stage2
         run: terraform apply -auto-approve
+
+      - name: Remove runner IP from SQL firewall
+        if: always() && steps.sql-firewall.outcome == 'success'
+        run: |
+          az sql server firewall-rule delete \
+            --resource-group rg-terraform-learning \
+            --server sql-tf-learning-20261116 \
+            --name github-actions-stage2-runner \
+            --only-show-errors
