@@ -32,7 +32,7 @@ jobs:
         id: stage1
         working-directory: infrastructure/terraform/stage1
         run: |
-          terraform init -backend-only -input=false
+          terraform init -input=false
           app_name=$(terraform output -raw app_service_name)
           printf 'app_name=%s\n' "$app_name" >> "$GITHUB_OUTPUT"
 
