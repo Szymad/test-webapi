@@ -10,12 +10,16 @@ terraform {
 }
 
 data "terraform_remote_state" "stage1" {
-  backend = "local"
+  backend = "azurerm"
 
   config = {
-    path = "${path.module}/../terraform.tfstate"
+    resource_group_name  = "rg-tfstate-learning"
+    storage_account_name = "sttfstate1795708006"
+    container_name       = "tfstate"
+    key                  = "stage1.tfstate"
   }
 }
+
 
 provider "mssql" {
   hostname = "${data.terraform_remote_state.stage1.outputs.sql_server_name}.database.windows.net"
