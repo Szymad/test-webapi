@@ -51,10 +51,14 @@ jobs:
 
       - name: Terraform Plan
         working-directory: infrastructure/terraform/stage2
+        env:
+          AZURE_TOKEN_CREDENTIALS: AzureCLICredential
         run: terraform plan
 
       - name: Terraform Apply
         working-directory: infrastructure/terraform/stage2
+        env:
+          AZURE_TOKEN_CREDENTIALS: AzureCLICredential
         run: terraform apply -auto-approve
 
       - name: Remove runner IP from SQL firewall
