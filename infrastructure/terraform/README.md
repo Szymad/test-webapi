@@ -4,7 +4,7 @@ Infrastructure is split into three Terraform configurations, followed by the Sta
 
 1. `infrastructure/terraform/bootstrap` creates the resource group and grants the GitHub Actions service principal Contributor and Role Based Access Control Administrator roles scoped to that group.
 2. `infrastructure/terraform/stage1` creates the Azure resources, SQL server and database, and the App Service system-assigned managed identity. It reads the resource group created by bootstrap.
-3. `infrastructure/terraform/stage2` creates the SQL user for that managed identity. It reads the SQL server, database, and identity values from stage 1.
+3. `infrastructure/terraform/stage2` creates the SQL user for that managed identity with `CREATE USER ... FROM EXTERNAL PROVIDER WITH OBJECT_ID`, then assigns database reader and writer roles. It reads the SQL server, database, and identity values from stage 1.
 4. `.github/workflows/deploy.yml` builds and deploys the application to the App Service created by stage 1. It reads the App Service name from the stage 1 state.
 
 Bootstrap and stage 1 store their separate state files (`bootstrap.tfstate` and `stage1.tfstate`) in the existing `sttfstate1795708006` storage account. Stage 1 reads the resource group name and location from `bootstrap.tfstate`. Stage 2 uses its existing local state configuration.
@@ -69,3 +69,11 @@ terraform -chdir=infrastructure/terraform/stage2 import \
 ```
 
 After import, use `terraform -chdir=infrastructure/terraform/stage2 plan` to verify the SQL user is managed by stage 2.
+
+If the local stage 2 state tracks the old `mssql_azuread_user.saveapi` resource, detach it before applying the script-based resource. This prevents Terraform from deleting the working SQL user during the resource change:
+
+```sh
+terraform -chdir=infrastructure/terraform/stage2 state rm mssql_azuread_user.saveapi
+terraform -chdir=infrastructure/terraform/stage2 plan
+terraform -chdir=infrastructure/terraform/stage2 apply
+```
