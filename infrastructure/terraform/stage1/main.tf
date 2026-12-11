@@ -147,12 +147,25 @@ resource "azurerm_mssql_server" "learning" {
   minimum_tls_version           = "1.2"
   public_network_access_enabled = true
 
+  identity {
+    type = "SystemAssigned"
+  }
+
   # Entra ID group is the SQL Server administrator.
   azuread_administrator {
     login_username              = azuread_group.sql_admins.display_name
     object_id                   = azuread_group.sql_admins.object_id
     azuread_authentication_only = true
   }
+}
+
+resource "azuread_directory_role" "directory_readers" {
+  display_name = "Directory Readers"
+}
+
+resource "azuread_directory_role_assignment" "sql_server_directory_readers" {
+  role_id             = azuread_directory_role.directory_readers.template_id
+  principal_object_id = azurerm_mssql_server.learning.identity[0].principal_id
 }
 
 # --------------------------------------------------
