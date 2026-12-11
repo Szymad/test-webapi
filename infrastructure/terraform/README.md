@@ -19,6 +19,8 @@ terraform -chdir=infrastructure/terraform/bootstrap apply \
 
 The identity applying stage 1 must also be allowed to activate and assign the Microsoft Entra Directory Readers role. For a service principal, grant the required Microsoft Graph application permission (`RoleManagement.ReadWrite.Directory` or `Directory.ReadWrite.All`) with admin consent. Subscription-level Contributor or RBAC Administrator permissions alone do not grant this Entra directory permission.
 
+The Stage 1 workflow first applies the SQL Server identity on its own so Azure can create its principal ID. It then runs the full plan and apply, which assigns Directory Readers to that identity.
+
 Then run stage 1:
 
 ```sh
