@@ -33,6 +33,16 @@ resource "mssql_script" "saveapi_user" {
         AND drm.member_principal_id = USER_ID(N'${local.app_service_name}')
     )
       ALTER ROLE db_datawriter ADD MEMBER [${local.app_service_name}];
+
+    IF NOT EXISTS (
+      SELECT 1
+      FROM sys.database_role_members drm
+      JOIN sys.database_principals role_principal
+        ON role_principal.principal_id = drm.role_principal_id
+      WHERE role_principal.name = N'db_ddladmin'
+        AND drm.member_principal_id = USER_ID(N'${local.app_service_name}')
+    )
+      ALTER ROLE db_ddladmin ADD MEMBER [${local.app_service_name}];
   SQL
 
   read_script = <<-SQL

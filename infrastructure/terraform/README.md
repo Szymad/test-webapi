@@ -4,7 +4,7 @@ Infrastructure is split into three Terraform configurations, followed by the Sta
 
 1. `infrastructure/terraform/bootstrap` creates the resource group and grants the GitHub Actions service principal Contributor and Role Based Access Control Administrator roles scoped to that group.
 2. `infrastructure/terraform/stage1` creates the Azure resources, SQL server and database, and the App Service system-assigned managed identity. It also assigns a system-assigned identity to the SQL server and grants it Microsoft Entra Directory Readers so Azure SQL can resolve principals created with `FROM EXTERNAL PROVIDER`. It reads the resource group created by bootstrap.
-3. `infrastructure/terraform/stage2` creates the SQL user for the App Service managed identity with `CREATE USER ... FROM EXTERNAL PROVIDER WITH OBJECT_ID`, then assigns database reader and writer roles.
+3. `infrastructure/terraform/stage2` creates the SQL user for the App Service managed identity with `CREATE USER ... FROM EXTERNAL PROVIDER WITH OBJECT_ID`, then assigns database reader, writer, and DDL administrator roles. The DDL administrator role lets the app apply EF Core migrations when it starts.
 4. `.github/workflows/deploy.yml` builds and deploys the application to the App Service created by stage 1. It reads the App Service name from the stage 1 state.
 
 Bootstrap and stage 1 store their separate state files (`bootstrap.tfstate` and `stage1.tfstate`) in the existing `sttfstate1795708006` storage account. Stage 1 reads the resource group name and location from `bootstrap.tfstate`. Stage 2 uses its existing local state configuration.
@@ -34,6 +34,10 @@ Then run stage 2:
 terraform -chdir=infrastructure/terraform/stage2 init
 terraform -chdir=infrastructure/terraform/stage2 apply
 ```
+
+The App Service applies pending EF Core migrations during startup. Stage 2 must run first so the App Service identity has permission to create or alter database objects.
+
+If SQL public network access is disabled, run stage 1 first to enable it, then apply stage 2 so its GitHub-hosted runner can connect and grant the migration role. After stage 2 succeeds, run stage 3 again to disable public access before deploying the application.
 
 The Stage 2 GitHub Actions workflow temporarily allows the runner's public IPv4 address through the SQL firewall and removes the rule after Terraform completes. It uses the Azure CLI credential established by `azure/login` for the MSSQL Terraform provider.
 

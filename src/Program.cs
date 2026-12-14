@@ -34,6 +34,21 @@ builder.Services.AddDbContext<SaveDbContext>(options => options.UseSqlServer(con
 
 var app = builder.Build();
 
+await using (var scope = app.Services.CreateAsyncScope())
+{
+	var db = scope.ServiceProvider.GetRequiredService<SaveDbContext>();
+
+	try
+	{
+		await db.Database.MigrateAsync();
+	}
+	catch (Exception exception)
+	{
+		app.Logger.LogCritical(exception, "Database migrations failed during application startup.");
+		throw;
+	}
+}
+
 app.MapGet("/", () => Results.Ok(new { status = "ok" }));
 
 app.MapGet("/save", async (string? name, SaveDbContext db, ILogger<Program> logger, CancellationToken cancellationToken) =>
