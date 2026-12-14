@@ -36,7 +36,7 @@ var app = builder.Build();
 
 app.MapGet("/", () => Results.Ok(new { status = "ok" }));
 
-app.MapGet("/save", async (string? name, SaveDbContext db, CancellationToken cancellationToken) =>
+app.MapGet("/save", async (string? name, SaveDbContext db, ILogger<Program> logger, CancellationToken cancellationToken) =>
 {
 	if (string.IsNullOrWhiteSpace(name))
 	{
@@ -49,8 +49,23 @@ app.MapGet("/save", async (string? name, SaveDbContext db, CancellationToken can
 		CreatedAtUtc = DateTime.UtcNow
 	};
 
-	db.SaveEntries.Add(entry);
-	await db.SaveChangesAsync(cancellationToken);
+	try
+	{
+		db.SaveEntries.Add(entry);
+		await db.SaveChangesAsync(cancellationToken);
+	}
+	catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+	{
+		throw;
+	}
+	catch (Exception exception)
+	{
+		logger.LogError(exception, "Failed to save entry.");
+
+		return Results.Problem(
+			title: "Nie udało się zapisać wpisu.",
+			statusCode: StatusCodes.Status500InternalServerError);
+	}
 
 	return Results.Ok(new { id = entry.Id });
 });
