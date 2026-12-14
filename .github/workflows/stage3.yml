@@ -26,6 +26,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Get runner public IP
+        id: runner-ip
+        run: |
+          ip=$(curl --fail --silent --show-error --ipv4 https://api.ipify.org)
+          ip=$(python3 -c 'import ipaddress, sys; print(ipaddress.IPv4Address(sys.argv[1]))' "$ip")
+          printf 'ip=%s\n' "$ip" >> "$GITHUB_OUTPUT"
+
       - name: Azure Login
         uses: azure/login@v2
         with:
