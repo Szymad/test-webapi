@@ -23,6 +23,12 @@ variable "terraform_client_ip" {
   type        = string
 }
 
+variable "public_network_access_enabled" {
+  description = "Whether public network access to Azure SQL is enabled"
+  type        = bool
+  default     = true
+}
+
 # --------------------------------------------------
 # Current Azure identities
 # --------------------------------------------------
@@ -170,7 +176,7 @@ resource "azurerm_mssql_server" "learning" {
   minimum_tls_version = "1.2"
 
   # Public access remains enabled for GitHub Actions in stage2.
-  public_network_access_enabled = true
+  public_network_access_enabled = var.public_network_access_enabled
 
   identity {
     type = "SystemAssigned"
