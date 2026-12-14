@@ -214,7 +214,19 @@ resource "azurerm_mssql_database" "learning" {
 # SQL Firewall
 # --------------------------------------------------
 
+moved {
+  from = azurerm_mssql_firewall_rule.terraform_client
+  to   = azurerm_mssql_firewall_rule.terraform_client[0]
+}
+
+moved {
+  from = azurerm_mssql_firewall_rule.azure_services
+  to   = azurerm_mssql_firewall_rule.azure_services[0]
+}
+
 resource "azurerm_mssql_firewall_rule" "terraform_client" {
+  count = var.public_network_access_enabled ? 1 : 0
+
   name      = "Allow-Terraform-Client"
   server_id = azurerm_mssql_server.learning.id
 
@@ -223,6 +235,8 @@ resource "azurerm_mssql_firewall_rule" "terraform_client" {
 }
 
 resource "azurerm_mssql_firewall_rule" "azure_services" {
+  count = var.public_network_access_enabled ? 1 : 0
+
   name      = "Allow-Azure-Services"
   server_id = azurerm_mssql_server.learning.id
 

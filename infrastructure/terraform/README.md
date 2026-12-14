@@ -37,7 +37,7 @@ terraform -chdir=infrastructure/terraform/stage2 apply
 
 The Stage 2 GitHub Actions workflow temporarily allows the runner's public IPv4 address through the SQL firewall and removes the rule after Terraform completes. It uses the Azure CLI credential established by `azure/login` for the MSSQL Terraform provider.
 
-Stage 1 also enables the Azure SQL firewall rule for Azure services (`0.0.0.0`). This allows Azure-hosted resources, including the App Service, to reach the SQL server; database authentication and permissions are still required.
+Stage 1 creates the SQL firewall rules for the Terraform runner IP and Azure services (`0.0.0.0`) only while public network access is enabled. When public network access is disabled, both public firewall rules are removed; the App Service can continue to connect through the SQL private endpoint. Database authentication and permissions are still required.
 
 Stage 3 runs on pushes to `main` or can be started manually with `workflow_dispatch`. Run it after stage 1 has created the App Service.
 
