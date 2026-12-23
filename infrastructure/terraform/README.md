@@ -43,6 +43,15 @@ The Stage 2 GitHub Actions workflow temporarily allows the runner's public IPv4 
 
 Stage 1 creates the SQL firewall rules for the Terraform runner IP and Azure services (`0.0.0.0`) only while public network access is enabled. When public network access is disabled, both public firewall rules are removed; the App Service can continue to connect through the SQL private endpoint. Database authentication and permissions are still required.
 
+## Azure AI Foundry settings
+
+The App Service uses Key Vault references for `Foundry:ResponsesEndpoint` and `Foundry:ModelDeploymentName`. Create these Key Vault secrets before deploying the application:
+
+- `FoundryResponsesEndpoint`: the Azure AI Foundry Responses endpoint URI, for example `https://<resource>.services.ai.azure.com/openai/v1/responses`.
+- `FoundryModelDeploymentName`: the name of the deployed chat model.
+
+Stage 1 configures the App Service settings as `Foundry__ResponsesEndpoint` and `Foundry__ModelDeploymentName` Key Vault references. App Service resolves them to environment variables using its system-assigned identity; the application does not read these secrets directly. The identity needs the existing `Key Vault Secrets User` role and permission to invoke the deployed model.
+
 Stage 3 runs on pushes to `main` or can be started manually with `workflow_dispatch`. Run it after stage 1 has created the App Service.
 
 Keep all Terraform state files safe.

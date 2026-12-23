@@ -287,6 +287,9 @@ resource "azurerm_linux_web_app" "api_app" {
   app_settings = {
     "KeyVault__Uri" = azurerm_key_vault.learning.vault_uri
 
+    "Foundry__ResponsesEndpoint"  = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault.learning.vault_uri}secrets/FoundryResponsesEndpoint/)"
+    "Foundry__ModelDeploymentName" = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault.learning.vault_uri}secrets/FoundryModelDeploymentName/)"
+
     "ConnectionStrings__DefaultConnection" = "Server=tcp:${azurerm_mssql_server.learning.name}.database.windows.net,1433;Initial Catalog=${azurerm_mssql_database.learning.name};Authentication=Active Directory Managed Identity;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"
   }
 

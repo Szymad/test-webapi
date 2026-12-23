@@ -3,17 +3,10 @@ using Azure.Identity;
 using Azure.Security.KeyVault.Secrets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
+using SaveApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 var keyVaultUri = builder.Configuration["KeyVault:Uri"];
-
-if (!string.IsNullOrWhiteSpace(keyVaultUri))
-{
-	if (!Uri.TryCreate(keyVaultUri, UriKind.Absolute, out var keyVaultEndpoint))
-	{
-		throw new InvalidOperationException("Konfiguracja KeyVault:Uri musi być poprawnym bezwzględnym URI.");
-	}
-}
 
 SecretClient? secretClient = null;
 
@@ -31,6 +24,7 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 	?? throw new InvalidOperationException("Brak konfiguracji ConnectionStrings:DefaultConnection.");
 
 builder.Services.AddDbContext<SaveDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddSingleton<IWordTranslator, FoundryWordTranslator>();
 
 var app = builder.Build();
 
@@ -84,6 +78,80 @@ app.MapGet("/save", async (string? name, SaveDbContext db, ILogger<Program> logg
 
 	return Results.Ok(new { id = entry.Id });
 });
+
+app.MapGet("/saveTranslated", async (
+	string? name,
+	IWordTranslator translator,
+	SaveDbContext db,
+	ILogger<Program> logger,
+	CancellationToken cancellationToken) =>
+{
+	if (string.IsNullOrWhiteSpace(name))
+	{
+		return Results.BadRequest(new { error = "Parametr 'name' jest wymagany." });
+	}
+
+	var sourceName = name.Trim();
+	if (sourceName.Length > 200)
+	{
+		return Results.BadRequest(new { error = "Parametr 'name' nie może przekraczać 200 znaków." });
+	}
+
+	string translatedName;
+	try
+	{
+		translatedName = await translator.TranslateToEnglishAsync(sourceName, cancellationToken);
+	}
+	catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+	{
+		throw;
+	}
+	catch (Exception exception)
+	{
+		logger.LogError(exception, "Failed to translate entry using Azure AI Foundry.");
+
+		return Results.Problem(
+			title: "Nie udało się przetłumaczyć wpisu przez Azure AI Foundry.",
+			statusCode: StatusCodes.Status503ServiceUnavailable);
+	}
+
+	if (string.IsNullOrWhiteSpace(translatedName) || translatedName.Length > 200)
+	{
+		logger.LogError("Azure AI Foundry returned an empty translation or one exceeding the database limit.");
+
+		return Results.Problem(
+			title: "Azure AI Foundry zwróciło nieprawidłowe tłumaczenie.",
+			statusCode: StatusCodes.Status502BadGateway);
+	}
+
+	var entry = new SaveEntry
+	{
+		Name = translatedName,
+		CreatedAtUtc = DateTime.UtcNow
+	};
+
+	try
+	{
+		db.SaveEntries.Add(entry);
+		await db.SaveChangesAsync(cancellationToken);
+	}
+	catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+	{
+		throw;
+	}
+	catch (Exception exception)
+	{
+		logger.LogError(exception, "Failed to save translated entry.");
+
+		return Results.Problem(
+			title: "Nie udało się zapisać przetłumaczonego wpisu.",
+			statusCode: StatusCodes.Status500InternalServerError);
+	}
+
+	return Results.Ok(new { id = entry.Id, name = entry.Name });
+})
+	.WithName("SaveTranslated")
+	.WithSummary("Translate a word to English using Azure AI Foundry and save it.");
 
 app.MapGet("/health/db", async (SaveDbContext db, ILogger<Program> logger, CancellationToken ct) =>
 {
