@@ -50,7 +50,11 @@ The App Service uses Key Vault references for `Foundry:ResponsesEndpoint` and `F
 - `FoundryResponsesEndpoint`: the Azure AI Foundry Responses endpoint URI, for example `https://<resource>.services.ai.azure.com/openai/v1/responses`.
 - `FoundryModelDeploymentName`: the name of the deployed chat model.
 
-Stage 1 configures the App Service settings as `Foundry__ResponsesEndpoint` and `Foundry__ModelDeploymentName` Key Vault references. App Service resolves them to environment variables using its system-assigned identity; the application does not read these secrets directly. The identity needs the existing `Key Vault Secrets User` role and permission to invoke the deployed model.
+Stage 1 configures the App Service settings as `Foundry__ResponsesEndpoint` and `Foundry__ModelDeploymentName` Key Vault references. App Service resolves them to environment variables using its system-assigned identity; the application does not read these secrets directly.
+
+The existing Foundry account `translate-app-simon-resource` in resource group `az-translate` is referenced as a Terraform data source; Terraform does not create or manage the account itself. Stage 1 assigns the App Service's system-assigned identity the `Foundry User` role on that account so the application can invoke the deployed model.
+
+The identity applying stage 1 must be allowed to create role assignments on the Foundry account. Bootstrap grants GitHub Actions the `Role Based Access Control Administrator` role only on `rg-terraform-learning`; because Foundry is in `az-translate`, grant the deployment identity the required role-assignment permission on the Foundry account (or its resource group) separately. The App Service identity still needs the `Key Vault Secrets User` role on the application Key Vault.
 
 Stage 3 runs on pushes to `main` or can be started manually with `workflow_dispatch`. Run it after stage 1 has created the App Service.
 

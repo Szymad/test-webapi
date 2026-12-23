@@ -41,6 +41,11 @@ data "azuread_service_principal" "github_actions" {
   client_id = var.github_actions_client_id
 }
 
+data "azurerm_cognitive_account" "foundry" {
+  name                = "translate-app-simon-resource"
+  resource_group_name = "az-translate"
+}
+
 # --------------------------------------------------
 # SQL administrators group
 # --------------------------------------------------
@@ -172,7 +177,7 @@ resource "azurerm_mssql_server" "learning" {
   resource_group_name = data.terraform_remote_state.bootstrap.outputs.resource_group_name
   location            = data.terraform_remote_state.bootstrap.outputs.resource_group_location
 
-  version        = "12.0"
+  version             = "12.0"
   minimum_tls_version = "1.2"
 
   # Public access remains enabled for GitHub Actions in stage2.
@@ -287,7 +292,7 @@ resource "azurerm_linux_web_app" "api_app" {
   app_settings = {
     "KeyVault__Uri" = azurerm_key_vault.learning.vault_uri
 
-    "Foundry__ResponsesEndpoint"  = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault.learning.vault_uri}secrets/FoundryResponsesEndpoint/)"
+    "Foundry__ResponsesEndpoint"   = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault.learning.vault_uri}secrets/FoundryResponsesEndpoint/)"
     "Foundry__ModelDeploymentName" = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault.learning.vault_uri}secrets/FoundryModelDeploymentName/)"
 
     "ConnectionStrings__DefaultConnection" = "Server=tcp:${azurerm_mssql_server.learning.name}.database.windows.net,1433;Initial Catalog=${azurerm_mssql_database.learning.name};Authentication=Active Directory Managed Identity;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"
@@ -311,6 +316,12 @@ resource "azurerm_linux_web_app" "api_app" {
 resource "azurerm_role_assignment" "webapp_key_vault_access" {
   scope                = azurerm_key_vault.learning.id
   role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_linux_web_app.api_app.identity[0].principal_id
+}
+
+resource "azurerm_role_assignment" "webapp_foundry_access" {
+  scope                = data.azurerm_cognitive_account.foundry.id
+  role_definition_name = "Foundry User"
   principal_id         = azurerm_linux_web_app.api_app.identity[0].principal_id
 }
 
