@@ -6,6 +6,7 @@ using Microsoft.Data.SqlClient;
 using SaveApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddApplicationInsightsTelemetry();
 var keyVaultUri = builder.Configuration["KeyVault:Uri"];
 
 SecretClient? secretClient = null;
@@ -35,6 +36,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 	try
 	{
 		await db.Database.MigrateAsync();
+		app.Logger.LogInformation("Database migrations completed during application startup.");
 	}
 	catch (Exception exception)
 	{
@@ -49,6 +51,7 @@ app.MapGet("/save", async (string? name, SaveDbContext db, ILogger<Program> logg
 {
 	if (string.IsNullOrWhiteSpace(name))
 	{
+		logger.LogWarning("Save request rejected because the name parameter is missing.");
 		return Results.BadRequest(new { error = "Parametr 'name' jest wymagany." });
 	}
 
@@ -69,13 +72,14 @@ app.MapGet("/save", async (string? name, SaveDbContext db, ILogger<Program> logg
 	}
 	catch (Exception exception)
 	{
-		logger.LogError(exception, "Failed to save entry.");
+		logger.LogError(exception, "Failed to save entry with name {Name}.", entry.Name);
 
 		return Results.Problem(
 			title: "Nie udało się zapisać wpisu.",
 			statusCode: StatusCodes.Status500InternalServerError);
 	}
 
+	logger.LogInformation("Saved entry {EntryId} with name {Name}.", entry.Id, entry.Name);
 	return Results.Ok(new { id = entry.Id });
 });
 
@@ -88,12 +92,14 @@ app.MapGet("/saveTranslated", async (
 {
 	if (string.IsNullOrWhiteSpace(name))
 	{
+		logger.LogWarning("Translation request rejected because the name parameter is missing.");
 		return Results.BadRequest(new { error = "Parametr 'name' jest wymagany." });
 	}
 
 	var sourceName = name.Trim();
 	if (sourceName.Length > 200)
 	{
+		logger.LogWarning("Translation request rejected because source word exceeds 200 characters.");
 		return Results.BadRequest(new { error = "Parametr 'name' nie może przekraczać 200 znaków." });
 	}
 
@@ -108,7 +114,7 @@ app.MapGet("/saveTranslated", async (
 	}
 	catch (Exception exception)
 	{
-		logger.LogError(exception, "Failed to translate entry using Azure AI Foundry.");
+		logger.LogError(exception, "Failed to translate word {SourceWord} using Azure AI Foundry.", sourceName);
 
 		return Results.Problem(
 			title: "Nie udało się przetłumaczyć wpisu przez Azure AI Foundry.",
@@ -141,13 +147,22 @@ app.MapGet("/saveTranslated", async (
 	}
 	catch (Exception exception)
 	{
-		logger.LogError(exception, "Failed to save translated entry.");
+		logger.LogError(
+			exception,
+			"Failed to save translated entry from {SourceWord} to {TranslatedWord}.",
+			sourceName,
+			translatedName);
 
 		return Results.Problem(
 			title: "Nie udało się zapisać przetłumaczonego wpisu.",
 			statusCode: StatusCodes.Status500InternalServerError);
 	}
 
+	logger.LogInformation(
+		"Translated word from {SourceWord} to {TranslatedWord}; saved entry {EntryId}.",
+		sourceName,
+		translatedName,
+		entry.Id);
 	return Results.Ok(new { id = entry.Id, name = entry.Name });
 })
 	.WithName("SaveTranslated")
@@ -159,6 +174,7 @@ app.MapGet("/health/db", async (SaveDbContext db, ILogger<Program> logger, Cance
 	{
 		await db.Database.OpenConnectionAsync(ct);
 		await db.Database.CloseConnectionAsync();
+		logger.LogInformation("Database health check succeeded.");
 
 		return Results.Ok(new
 		{
@@ -197,23 +213,42 @@ app.MapGet("/health/db", async (SaveDbContext db, ILogger<Program> logger, Cance
 	}
 });
 
-app.MapGet("/health/keyvault", async (CancellationToken ct) =>
+app.MapGet("/health/keyvault", async (ILogger<Program> logger, CancellationToken ct) =>
 {
 	if (secretClient is null)
 	{
+		logger.LogWarning("Key Vault health check failed because Key Vault is not configured.");
 		return Results.Problem("Key Vault nie jest skonfigurowany.", statusCode: StatusCodes.Status503ServiceUnavailable);
 	}
 
-    var secret = await secretClient.GetSecretAsync(
-        "ExternalApiKey",
-        cancellationToken: ct
-    );
+	try
+	{
+		var secret = await secretClient.GetSecretAsync(
+			"ExternalApiKey",
+			cancellationToken: ct);
+		var secretFound = !string.IsNullOrEmpty(secret.Value.Value);
 
-    return Results.Ok(new
-    {
-        keyVault = "connected",
-        secretFound = !string.IsNullOrEmpty(secret.Value.Value)
-    });
+		logger.LogInformation(
+			"Key Vault health check succeeded; ExternalApiKey found: {SecretFound}.",
+			secretFound);
+
+		return Results.Ok(new
+		{
+			keyVault = "connected",
+			secretFound
+		});
+	}
+	catch (OperationCanceledException) when (ct.IsCancellationRequested)
+	{
+		throw;
+	}
+	catch (Exception exception)
+	{
+		logger.LogError(exception, "Key Vault health check failed.");
+		return Results.Problem(
+			title: "Key Vault unavailable.",
+			statusCode: StatusCodes.Status503ServiceUnavailable);
+	}
 });
 
 app.Run();

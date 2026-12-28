@@ -277,6 +277,26 @@ resource "azurerm_private_endpoint" "sql" {
 }
 
 # --------------------------------------------------
+# AppInsights
+# --------------------------------------------------
+
+resource "azurerm_log_analytics_workspace" "main" {
+  name                = "law-saveapi-learning"
+  resource_group_name = data.terraform_remote_state.bootstrap.outputs.resource_group_name
+  location            = data.terraform_remote_state.bootstrap.outputs.resource_group_location
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
+}
+
+resource "azurerm_application_insights" "main" {
+  name                = "appi-saveapi-learning"
+  resource_group_name = data.terraform_remote_state.bootstrap.outputs.resource_group_name
+  location            = data.terraform_remote_state.bootstrap.outputs.resource_group_location
+  workspace_id        = azurerm_log_analytics_workspace.main.id
+  application_type    = "web"
+}
+
+# --------------------------------------------------
 # App Service
 # --------------------------------------------------
 
@@ -296,6 +316,9 @@ resource "azurerm_linux_web_app" "api_app" {
     "Foundry__ModelDeploymentName" = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault.learning.vault_uri}secrets/FoundryModelDeploymentName/)"
 
     "ConnectionStrings__DefaultConnection" = "Server=tcp:${azurerm_mssql_server.learning.name}.database.windows.net,1433;Initial Catalog=${azurerm_mssql_database.learning.name};Authentication=Active Directory Managed Identity;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"
+
+    "APPLICATIONINSIGHTS_CONNECTION_STRING" = azurerm_application_insights.main.connection_string
+
   }
 
   site_config {
