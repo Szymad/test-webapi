@@ -6,9 +6,18 @@ using Microsoft.Data.SqlClient;
 using SaveApi.Services;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using OpenTelemetry.Metrics;
+using Azure.Monitor.OpenTelemetry.Exporter;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplicationInsightsTelemetry();
+builder.Services.AddOpenTelemetry()
+    .WithMetrics(metrics =>
+    {
+        metrics
+            .AddMeter("SaveApi.Observability")
+            .AddAzureMonitorMetricExporter();
+    });
 var keyVaultUri = builder.Configuration["KeyVault:Uri"];
 
 SecretClient? secretClient = null;
