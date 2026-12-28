@@ -4,6 +4,7 @@ using Azure.Security.KeyVault.Secrets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
 using SaveApi.Services;
+using System.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplicationInsightsTelemetry();
@@ -103,10 +104,12 @@ app.MapGet("/saveTranslated", async (
 		return Results.BadRequest(new { error = "Parametr 'name' nie może przekraczać 200 znaków." });
 	}
 
+	Stopwatch stopwatch = Stopwatch.StartNew();
 	string translatedName;
 	try
 	{
 		translatedName = await translator.TranslateToEnglishAsync(sourceName, cancellationToken);
+		stopwatch.Stop();
 	}
 	catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
 	{
@@ -120,6 +123,8 @@ app.MapGet("/saveTranslated", async (
 			title: "Nie udało się przetłumaczyć wpisu przez Azure AI Foundry.",
 			statusCode: StatusCodes.Status503ServiceUnavailable);
 	}
+
+	logger.LogInformation("Translated word from {SourceWord} to {TranslatedWord} in {ElapsedMilliseconds} ms.", sourceName, translatedName, stopwatch.ElapsedMilliseconds);
 
 	if (string.IsNullOrWhiteSpace(translatedName) || translatedName.Length > 200)
 	{
@@ -149,7 +154,7 @@ app.MapGet("/saveTranslated", async (
 	{
 		logger.LogError(
 			exception,
-			"Failed to save translated entry from {SourceWord} to {TranslatedWord}.",
+			"Failed to save translated entry from {SourceWord} to {TranslatedWord} due to DB error.",
 			sourceName,
 			translatedName);
 
