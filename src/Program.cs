@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
 using SaveApi.Services;
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplicationInsightsTelemetry();
@@ -21,6 +22,13 @@ if (!string.IsNullOrWhiteSpace(keyVaultUri))
 
 	secretClient = new SecretClient(keyVaultEndpoint, new DefaultAzureCredential());
 }
+
+
+var meter = new Meter("SaveApi.Observability");
+var translationDuration = meter.CreateHistogram<double>(
+    "translation.duration",
+    unit: "ms",
+    description: "Time spent translating a word using Azure AI Foundry");
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
 	?? throw new InvalidOperationException("Brak konfiguracji ConnectionStrings:DefaultConnection.");
@@ -110,6 +118,7 @@ app.MapGet("/saveTranslated", async (
 	{
 		translatedName = await translator.TranslateToEnglishAsync(sourceName, cancellationToken);
 		stopwatch.Stop();
+		translationDuration.Record(stopwatch.Elapsed.TotalMilliseconds);
 	}
 	catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
 	{
